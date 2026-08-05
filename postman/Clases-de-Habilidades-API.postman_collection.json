@@ -1,0 +1,291 @@
+{
+  "info": {
+    "name": "Clases de Habilidades API",
+    "description": "Colección para probar la API de agenda/calendario.\n\n## Datos de prueba (después de `php artisan migrate:fresh --seed`)\n\n| Variable | Valor | Significado |\n|----------|-------|-------------|\n| user_demo_id | 2 | Usuario Demo (demo@clases.com) |\n| activity_cocina_id | 1 | Cocina Básica Mexicana |\n| schedule_vespertino_id | 2 | Horario 17:00 de Cocina (actividad 1) |\n| schedule_reprogramar_id | 3 | Horario 10:00 semana 2 de Cocina |\n\n## Orden sugerido\n1. Consultar horarios\n2. Crear reserva\n3. Modificar / Reprogramar / Consultar\n4. Cancelar reserva",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000/api/v1"
+    },
+    {
+      "key": "user_demo_id",
+      "value": "2"
+    },
+    {
+      "key": "user_demo_nombre",
+      "value": "Usuario Demo (demo@clases.com)"
+    },
+    {
+      "key": "activity_cocina_id",
+      "value": "1"
+    },
+    {
+      "key": "activity_cocina_nombre",
+      "value": "Cocina Básica Mexicana"
+    },
+    {
+      "key": "schedule_vespertino_id",
+      "value": "2"
+    },
+    {
+      "key": "schedule_reprogramar_id",
+      "value": "3"
+    },
+    {
+      "key": "reservation_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0 — Consultar datos (empezar aquí)",
+      "description": "Ejecuta estas peticiones primero para ver los horarios disponibles y entender qué IDs usar.",
+      "item": [
+        {
+          "name": "Listar todos los horarios disponibles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/schedules",
+            "description": "Devuelve todos los horarios futuros con cupo. Cada horario incluye `id`, fecha/hora y la actividad relacionada."
+          },
+          "response": []
+        },
+        {
+          "name": "Horarios de Cocina Básica Mexicana",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/schedules?activity_id={{activity_cocina_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["schedules"],
+              "query": [
+                {
+                  "key": "activity_id",
+                  "value": "{{activity_cocina_id}}",
+                  "description": "ID de Cocina Básica Mexicana"
+                }
+              ]
+            },
+            "description": "Filtra horarios solo para la actividad **{{activity_cocina_nombre}}** (ID {{activity_cocina_id}}).\n\nUsa un `id` de la respuesta como `schedule_vespertino_id` si quieres reservar otro horario."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json().data;",
+                  "    if (data && data.length > 0) {",
+                  "        pm.collectionVariables.set('schedule_vespertino_id', data[0].id);",
+                  "        if (data.length > 1) {",
+                  "            pm.collectionVariables.set('schedule_reprogramar_id', data[1].id);",
+                  "        }",
+                  "        console.log('Horario para reservar (ID):', data[0].id, '-', data[0].start_at);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "1 — Crear reserva",
+      "item": [
+        {
+          "name": "Crear cita para Usuario Demo en Cocina",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": {{user_demo_id}},\n  \"activity_id\": {{activity_cocina_id}},\n  \"schedule_id\": {{schedule_vespertino_id}},\n  \"notes\": \"Reserva de {{user_demo_nombre}} en {{activity_cocina_nombre}}\"\n}"
+            },
+            "url": "{{base_url}}/reservations",
+            "description": "Crea una reserva con datos del seeder:\n\n- **user_id** {{user_demo_id}} → {{user_demo_nombre}}\n- **activity_id** {{activity_cocina_id}} → {{activity_cocina_nombre}}\n- **schedule_id** {{schedule_vespertino_id}} → horario vespertino de esa actividad\n\nRespuesta esperada: **201 Created**. El `id` de la reserva se guarda automáticamente en la variable `reservation_id`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const reserva = pm.response.json().data;",
+                  "    pm.collectionVariables.set('reservation_id', reserva.id);",
+                  "    console.log('Reserva creada con ID:', reserva.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2 — Modificar y consultar",
+      "item": [
+        {
+          "name": "Modificar notas de la reserva",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notes\": \"Notas actualizadas — clase confirmada por Postman\"\n}"
+            },
+            "url": "{{base_url}}/reservations/{{reservation_id}}",
+            "description": "Actualiza la reserva creada en el paso anterior.\n\nUsa la variable **reservation_id** (se llena sola al crear la reserva). Si está vacía, ejecuta primero \"Crear cita\" o pon manualmente el ID en Variables de colección."
+          },
+          "response": []
+        },
+        {
+          "name": "Reprogramar a otro horario",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schedule_id\": {{schedule_reprogramar_id}}\n}"
+            },
+            "url": "{{base_url}}/reservations/{{reservation_id}}/reschedule",
+            "description": "Cambia la fecha/hora de la reserva al horario **{{schedule_reprogramar_id}}** (otro horario de la misma actividad).\n\nEl nuevo horario debe ser de **Cocina Básica Mexicana** y tener cupos libres."
+          },
+          "response": []
+        },
+        {
+          "name": "Ver detalle de la reserva",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/reservations/{{reservation_id}}",
+            "description": "Muestra la reserva completa con usuario, actividad y horario."
+          },
+          "response": []
+        },
+        {
+          "name": "Consultar reservas de Usuario Demo",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/reservations?user_id={{user_demo_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["reservations"],
+              "query": [
+                {
+                  "key": "user_id",
+                  "value": "{{user_demo_id}}",
+                  "description": "Usuario Demo (demo@clases.com)"
+                }
+              ]
+            },
+            "description": "Lista todas las reservas del **{{user_demo_nombre}}**."
+          },
+          "response": []
+        },
+        {
+          "name": "Consultar reservas de Cocina Básica",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/reservations?activity_id={{activity_cocina_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["reservations"],
+              "query": [
+                {
+                  "key": "activity_id",
+                  "value": "{{activity_cocina_id}}",
+                  "description": "Cocina Básica Mexicana"
+                }
+              ]
+            },
+            "description": "Lista todas las reservas de la actividad **{{activity_cocina_nombre}}**."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3 — Cancelar reserva",
+      "item": [
+        {
+          "name": "Cancelar la reserva creada",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/reservations/{{reservation_id}}",
+            "description": "Cancela la reserva (cambia su estado a `cancelled`). Usa **reservation_id** de la reserva que creaste en el paso 1."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
